@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Trả lời câu hỏi nhé người đẹp</title>
+<style>
+body {font-family: Arial, sans-serif; background:#1e1e1e; color:#fff; text-align:center; padding:20px;}
+h1 {color:#ff00ff; text-shadow:0 0 5px #ff00ff,0 0 10px #ff00ff;}
+input, select {padding:10px; font-size:18px; margin:5px; border-radius:5px; border:none;}
+button {padding:10px 20px; font-size:18px; border:none; border-radius:5px; cursor:pointer; margin:5px; background:#ff69b4; color:white;}
+button:hover{background:#ff1493;}
+.question{font-size:22px; margin:20px; color:#00ffff; text-shadow:0 0 5px #00ffff,0 0 10px #00ffff; transition:color 0.3s;}
+.feedback{font-size:20px; margin:15px; min-height:40px;}
+#character-img,#song-audio{display:none; margin:20px auto; max-width:250px;}
+.firework{position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:9999;}
+</style>
+</head>
+<body>
+
+<h1>Trả lời câu hỏi nhé người đẹp</h1>
+
+<div id="start-screen">
+    <p>Nhập tên của cậu:</p>
+    <input type="text" id="player-name" placeholder="Tên...">
+    <p>Chọn giới tính:</p>
+    <select id="player-gender">
+        <option value="male">Nam</option>
+        <option value="female">Nữ</option>
+    </select><br>
+    <button id="start-btn">Bắt đầu chơi</button>
+</div>
+
+<div id="quiz-container" style="display:none;">
+    <div class="question" id="question"></div>
+    <img id="character-img" src="" alt="Nhân vật"/>
+    <audio id="song-audio" controls></audio>
+    <input type="text" id="answer" placeholder="Nhập đáp án..." autocomplete="off"/>
+    <div>
+        <button id="submit-btn">Xác nhận</button>
+        <button id="next-btn" style="display:none;">Câu tiếp theo</button>
+    </div>
+    <div class="feedback" id="feedback"></div>
+</div>
+
+<div id="result" style="display:none;"></div>
+<canvas id="firework-canvas" class="firework"></canvas>
+
+<script>
+// =================== Bộ 30 câu ===================
+
+// 10 câu sắp xếp chữ
+const textQuestions = [
+    {type:"text", hint:"Dễ: Ghép các chữ sau thành từ có nghĩa", letters:"/ọ/c/l/n/ồ/", answer:"lọ cồn"},
+    {type:"text", hint:"Dễ: Ăn sáng nhanh", letters:"/m/n/á/h/ /b/ì/", answer:"bánh mì"},
+    {type:"text", hint:"Dễ: Nước uống nóng từ lá", letters:"/t/à/r/", answer:"trà"},
+    {type:"text", hint:"Dễ: Món phở nổi tiếng Việt Nam", letters:"/h/p/ở/", answer:"phở"},
+    {type:"text", hint:"Dễ: Phát triển nhanh chóng", letters:"/c/b/ợ/t/ /ư/ậ/v/", answer:"vượt bậc"},
+    {type:"text", hint:"Khó: Khi về quê ta sẽ thấy được", letters:"/h/à/g/n/x/ó/l/m/ồ/n", answer:"xôi"},
+    {type:"text", hint:"Khó: Dụng cụ để nấu ăn", letters:"/n/i/ồ/", answer:"nồi"},
+    {type:"text", hint:"Khó: Dùng để chụp hình", letters:"/c/m/e/a/r/a/", answer:"camera"},
+    {type:"text", hint:"Khó: Loài hoa vàng rực rỡ", letters:"/h/u/o/n/g/ /d/u/o/n/g/", answer:"hướng dương"},
+    {type:"text", hint:"Khó: Loại bánh miền Bắc, hình tròn, nhân ngọt", letters:"/n/b/á/h/ /đ/á/n/ /r/ỏ/", answer:"bánh rán đỏ"}
+];
+
+// 5 câu đoán nhân vật bằng ảnh
+const characterQuestions = [
+    {type:"character", img:"https://upload.wikimedia.org/wikipedia/en/9/9d/Doraemon_character.png", answer:"doraemon"},
+    {type:"character", img:"https://upload.wikimedia.org/wikipedia/en/e/e0/Iron_Man_bleeding_edge.jpg", answer:"iron man"},
+    {type:"character", img:"https://upload.wikimedia.org/wikipedia/en/d/d4/Mickey_Mouse.png", answer:"mickey mouse"},
+    {type:"character", img:"https://upload.wikimedia.org/wikipedia/en/9/9f/Naruto_Uzumaki.png", answer:"naruto"},
+    {type:"character", img:"https://upload.wikimedia.org/wikipedia/en/3/3d/Simba_Disney.png", answer:"simba"}
+];
+
+// 5 câu hoàn thành thành ngữ
+const idiomQuestions = [
+    {type:"idiom", hint:"Ăn quả nhớ ___", answer:"kẻ trồng cây"},
+    {type:"idiom", hint:"Có công mài sắt  ___", answer:"có ngày nên kim"},
+    {type:"idiom", hint:"Nước chảy ___", answer:"đá mòn"},
+    {type:"idiom", hint:"Không thầy đố ___", answer:"mày làm nên"},
+    {type:"idiom", hint:"Có chí thì ___", answer:"nên"}
+];
+
+// 5 câu hoàn thành điển tích / tục ngữ
+const historyQuestions = [
+    {type:"history", hint:"Thánh Gióng đánh giặc ___", answer:"Ân"},
+    {type:"history", hint:"Hồ Chí Minh đọc sách ở ___", answer:"Huế"},
+    {type:"history", hint:"Trần Hưng Đạo đánh giặc ___", answer:"Mông"},
+    {type:"history", hint:"Lê Lợi khởi nghĩa ở ___", answer:"Lam Sơn"},
+    {type:"history", hint:"Nguyễn Du viết truyện Kiều vào thời ___", answer:"Lê"}
+];
+
+// 6 bài hát Việt Nam, sẽ chọn 2 trong 10 câu mỗi lần chơi
+const songQuestions = [
+    {type:"song", hint:"Bài hát Việt Nam: Nắng Ấm Trong Tim", audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", answer:"nắng ấm trong tim"},
+    {type:"song", hint:"Bài hát Việt Nam: Đợi Mình Là Rực Rỡ", audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3", answer:"đợi mình là rực rỡ"},
+    {type:"song", hint:"Bài hát Việt Nam: Vườn Mây", audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3", answer:"vườn mây"},
+    {type:"song", hint:"Bài hát Việt Nam: Vừa Hay", audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3", answer:"vừa hay"},
+    {type:"song", hint:"Bài hát Việt Nam: Bình Yên", audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3", answer:"bình yên"},
+    {type:"song", hint:"Bài hát Việt Nam: Chăm Hoa", audio:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3", answer:"chăm hoa"}
+];
+
+// Tất cả câu khác ngoài bài hát
+const otherQuestions = [...textQuestions, ...characterQuestions, ...idiomQuestions, ...historyQuestions];
+
+// Roast/khen
+const correctFeedback = ["Cậu giỏi quá nha! Vừa xinh vừa thông minh 👏🎆","Đúng rồi! Cậu đúng kiểu thần đồng vừa đẹp vừa khôn 😉","Wow! Cậu thắng rùi !Chúc mừng nhé 😎🎉","Đúng rồi! Cậu vừa thông minh vừa biết ăn ngon nữa 👏🎆","Cậu đúng rồi, xứng đáng điểm 10 trọn vẹn 🎆"];
+const wrongFeedback = ["Ôi không, cậu mà làm nghề này có mà toi 😜","Trời ơi, cậu chơi quiz hay đi ngủ vậy? 😆","Không phải đâu, cậu thử nghĩ lại xem ","Sai rồi! Cậu cần học lại mẹo sắp xếp chữ 😝","Cậu nhầm rồi, đừng để não nghỉ hè sớm thế 😆"];
+
+// =================== Biến ===================
+let playerName="", playerGender="", current=0, score=0, quiz=[];
+
+// DOM
+const startScreen = document.getElementById("start-screen");
+const startBtn = document.getElementById("start-btn");
+const quizContainer = document.getElementById("quiz-container");
+const questionEl = document.getElementById("question");
+const answerEl = document.getElementById("answer");
+const feedbackEl = document.getElementById("feedback");
+const submitBtn = document.getElementById("submit-btn");
+const nextBtn = document.getElementById("next-btn");
+const characterImg = document.getElementById("character-img");
+const songAudio = document.getElementById("song-audio");
+const resultEl = document.getElementById("result");
+const canvas = document.getElementById('firework-canvas');
+const ctx = canvas.getContext('2d');
+canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+let fireworks=[];
+
+// =================== Fireworks ===================
+function createFirework(){const x=Math.random()*canvas.width; const y=Math.random()*canvas.height/2; const colors=['#ff0','#f0f','#0ff','#f00','#0f0','#00f']; for(let i=0;i<50;i++){fireworks.push({x:x,y:y,dx:(Math.random()-0.5)*6,dy:(Math.random()-0.5)*6,color:colors[Math.floor(Math.random()*colors.length)],life:50})}}
+function drawFireworks(){ctx.clearRect(0,0,canvas.width,canvas.height); fireworks.forEach((f,i)=>{ctx.fillStyle=f.color; ctx.beginPath(); ctx.arc(f.x,f.y,3,0,2*Math.PI); ctx.fill(); f.x+=f.dx; f.y+=f.dy; f.life--; if(f.life<=0) fireworks.splice(i,1);}); requestAnimationFrame(drawFireworks);}
+drawFireworks();
+
+// =================== Chọn 10 câu ngẫu nhiên, 2 câu bài hát ===================
+function pickRandom10Questions(){
+    const selected = [];
+    const songsCopy = [...songQuestions];
+    const othersCopy = [...otherQuestions];
+    // 2 câu bài hát
+    for(let i=0;i<2;i++){const idx=Math.floor(Math.random()*songsCopy.length); selected.push(songsCopy.splice(idx,1)[0]);}
+    // 8 câu khác
+    while(selected.length<10){const idx=Math.floor(Math.random()*othersCopy.length); selected.push(othersCopy.splice(idx,1)[0]);}
+    // Trộn
+    for(let i=selected.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [selected[i],selected[j]]=[selected[j],selected[i]];}
+    return selected;
+}
+
+// =================== Hiển thị câu hỏi ===================
+function showQuestion(){
+    const q=quiz[current];
+    answerEl.value=""; feedbackEl.innerHTML=""; characterImg.style.display="none"; songAudio.style.display="none"; questionEl.style.color="#00ffff";
+    if(q.type=="text"){questionEl.innerHTML=`<b>Gợi ý:</b> ${q.hint}<br><b>Chữ sắp xếp:</b> ${q.letters}`;}
+    else if(q.type=="character"){characterImg.src=q.img; characterImg.style.display="block"; questionEl.innerHTML="Đoán nhân vật này là ai?";}
+    else if(q.type=="idiom" || q.type=="history"){questionEl.innerHTML=`${q.hint} ___`;}
+    else if(q.type=="song"){songAudio.src=q.audio; songAudio.style.display="block"; questionEl.innerHTML="Nghe bài hát và đoán tên bài hát Việt Nam:";}
+    submitBtn.style.display="inline-block"; nextBtn.style.display="none";
+}
+
+// =================== Xử lý submit ===================
+submitBtn.addEventListener("click", ()=>{
+    const q=quiz[current];
+    let userAns=answerEl.value.trim().toLowerCase();
+    if(userAns==""){feedbackEl.innerHTML="Cậu chưa nhập gì đâu 😅"; return;}
+    submitBtn.style.display="none"; nextBtn.style.display="inline-block";
+    if(userAns===q.answer.toLowerCase()){score++; feedbackEl.style.color="#00ff00"; feedbackEl.innerHTML=correctFeedback[Math.floor(Math.random()*correctFeedback.length)]; createFirework();}
+    else{feedbackEl.style.color="#ff0000"; feedbackEl.innerHTML=wrongFeedback[Math.floor(Math.random()*wrongFeedback.length)]+`<br>Đáp án đúng: ${q.answer}`;}
+});
+
+// =================== Câu tiếp theo ===================
+nextBtn.addEventListener("click", ()=>{
+    current++; if(current<quiz.length){showQuestion();}
+    else{
+        quizContainer.style.display="none"; resultEl.style.display="block";
+        let msg=`${playerName}, cậu trả lời đúng ${score}/10 câu! 🎉`;
+        if(score>=7){createFirework(); msg+=" Quá xuất sắc! 👏🎆";}
+        resultEl.innerHTML=`<h2>${msg}</h2>`;
+    }
+});
+
+// =================== Bắt đầu chơi ===================
+startBtn.addEventListener("click", ()=>{
+    const nameInput=document.getElementById("player-name").value.trim();
+    if(nameInput==""){alert("Cậu chưa nhập tên!"); return;}
+    playerName=nameInput;
+    playerGender=document.getElementById("player-gender").value;
+    startScreen.style.display="none";
+    quizContainer.style.display="block";
+    quiz=pickRandom10Questions();
+    current=0; score=0;
+    showQuestion();
+});
+</script>
+
+</body>
+</html>
